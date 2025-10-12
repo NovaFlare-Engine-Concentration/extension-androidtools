@@ -9,32 +9,23 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
-import android.graphics.Bitmap;
-import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.BitmapDrawable;
 import android.media.MediaCodecList;
 import android.media.MediaFormat;
 import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Build;
-import android.renderscript.Allocation;
-import android.renderscript.Element;
-import android.renderscript.RenderScript;
-import android.renderscript.ScriptIntrinsicBlur;
 import android.util.ArrayMap;
 import android.util.Log;
-import android.view.View;
-import android.view.ViewGroup;
 import android.view.WindowManager;
-import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.core.content.FileProvider;
+import android.graphics.Color;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.widget.Button;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import java.io.File;
@@ -150,77 +141,6 @@ public class Tools extends Extension
 		});
 	}
 
-	// 在 Tools 类中添加以下方法
-
-/**
- * 使用 RenderScript 对 Bitmap 进行高斯模糊
- * @param bitmap 原始位图
- * @param radius 模糊半径 (0-25)
- * @param scale 缩放比例 (0-1) 用于性能优化
- * @return 模糊后的位图
- */
-public static Bitmap applyGaussianBlur(Bitmap bitmap, float radius, float scale) {
-    if (bitmap == null) return null;
-    
-    try {
-        // 创建 RenderScript
-        RenderScript rs = RenderScript.create(mainContext);
-        
-        // 按比例缩放位图以提高性能
-        int width = Math.max(1, (int)(bitmap.getWidth() * scale));
-        int height = Math.max(1, (int)(bitmap.getHeight() * scale));
-        Bitmap inputBitmap = Bitmap.createScaledBitmap(bitmap, width, height, false);
-        
-        // 创建输入 Allocation
-        Allocation input = Allocation.createFromBitmap(rs, inputBitmap);
-        
-        // 创建输出 Allocation
-        Bitmap outputBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-        Allocation output = Allocation.createFromBitmap(rs, outputBitmap);
-        
-        // 创建模糊脚本
-        ScriptIntrinsicBlur blurScript = ScriptIntrinsicBlur.create(rs, Element.U8_4(rs));
-        
-        // 设置模糊半径
-        blurScript.setRadius(Math.max(1f, Math.min(25f, radius)));
-        
-        // 执行模糊
-        blurScript.setInput(input);
-        blurScript.forEach(output);
-        
-        // 拷贝到输出位图
-        output.copyTo(outputBitmap);
-        
-        // 清理资源
-        rs.destroy();
-        
-        return outputBitmap;
-        
-    } catch (Exception e) {
-        Log.e(LOG_TAG, "Gaussian blur failed: " + e.toString());
-        return bitmap; // 失败时返回原图
-    }
-}
-
-/**
- * 获取视图的截图并应用模糊
- */
-public static Bitmap captureAndBlurView(View view, float blurRadius) {
-    try {
-        // 创建视图的截图
-        Bitmap bitmap = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(bitmap);
-        view.draw(canvas);
-        
-        // 应用高斯模糊
-        return applyGaussianBlur(bitmap, blurRadius, 0.3f); // 缩放为30%提高性能
-        
-    } catch (Exception e) {
-        Log.e(LOG_TAG, "Capture and blur failed: " + e.toString());
-        return null;
-    }
-}
-
 	/**
 	 * Shows an alert dialog with optional positive and negative buttons.
 	 *
@@ -231,175 +151,173 @@ public static Bitmap captureAndBlurView(View view, float blurRadius) {
 	 * @param negativeLabel The label for the negative button (optional).
 	 * @param negativeObject The HaxeObject to call when the negative button is clicked (optional).
 	 */
-
-public static void showAlertDialog(final String title, final String message, final String positiveLabel, final HaxeObject positiveObject, final String negativeLabel, final HaxeObject negativeObject)
-{
-    final Object lock = new Object();
-
-    mainActivity.runOnUiThread(new Runnable()
+	public static void showAlertDialog(final String title, final String message, final String positiveLabel, final HaxeObject positiveObject, final String negativeLabel, final HaxeObject negativeObject)
     {
-        @Override
-        public void run()
+        final Object lock = new Object();
+    
+        mainActivity.runOnUiThread(new Runnable()
+        {
+            @Override
+            public void run()
+            {
+                try
+                {
+                    final AlertDialog.Builder builder = new AlertDialog.Builder(mainContext, android.R.style.Theme_Material_Dialog_Alert);
+    
+                    if (title != null)
+                        builder.setTitle(title);
+    
+                    builder.setCancelable(false);
+    
+                    TextView messageView = new TextView(mainContext);
+                    messageView.setPadding(50, 40, 50, 40);
+                    messageView.setText(message);
+                    messageView.setTextSize(16);
+                    messageView.setTextColor(Color.WHITE); // 设置文字颜色为白色，在渐变背景上更清晰
+    
+                    ScrollView scrollView = new ScrollView(mainContext);
+                    scrollView.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 300));
+                    scrollView.addView(messageView);
+    
+                    // 创建自定义布局来包装内容
+                    LinearLayout container = new LinearLayout(mainContext);
+                    container.setOrientation(LinearLayout.VERTICAL);
+                    container.setBackground(createGradientDrawable()); // 设置渐变圆角背景
+                    container.addView(scrollView);
+    
+                    builder.setView(container);
+    
+                    if (positiveLabel != null)
+                    {
+                        builder.setPositiveButton(positiveLabel, new DialogInterface.OnClickListener()
+                        {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which)
+                            {
+                                dialog.dismiss();
+                                if (positiveObject != null)
+                                    positiveObject.call("onClick", new Object[]{});
+                            }
+                        });
+                    }
+    
+                    if (negativeLabel != null)
+                    {
+                        builder.setNegativeButton(negativeLabel, new DialogInterface.OnClickListener()
+                        {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which)
+                            {
+                                dialog.dismiss();
+                                if (negativeObject != null)
+                                    negativeObject.call("onClick", new Object[]{});
+                            }
+                        });
+                    }
+    
+                    final AlertDialog dialog = builder.create();
+                    
+                    // 在显示后设置窗口的渐变圆角背景
+                    dialog.setOnShowListener(new DialogInterface.OnShowListener() {
+                        @Override
+                        public void onShow(DialogInterface dialogInterface) {
+                            if (dialog.getWindow() != null) {
+                                dialog.getWindow().setBackgroundDrawable(createGradientDrawable());
+                            }
+                            
+                            // 自定义按钮样式
+                            customizeDialogButtons(dialog);
+                        }
+                    });
+                    
+                    dialog.setOnDismissListener(new DialogInterface.OnDismissListener()
+                    {
+                        @Override
+                        public void onDismiss(DialogInterface dialog)
+                        {
+                            synchronized (lock)
+                            {
+                                lock.notify();
+                            }
+                        }
+                    });
+                    dialog.show();
+                }
+                catch (Exception e)
+                {
+                    Log.e(LOG_TAG, e.toString());
+                }
+            }
+        });
+    
+        synchronized (lock)
         {
             try
             {
-                // 先截图当前界面作为模糊背景
-                final View rootView = mainActivity.getWindow().getDecorView();
-                final Bitmap blurredBackground = captureAndBlurView(rootView, 20f);
-                
-                final AlertDialog.Builder builder = new AlertDialog.Builder(mainContext);
-
-                if (title != null) {
-                    builder.setTitle(title);
-                }
-
-                builder.setCancelable(false);
-
-                TextView messageView = new TextView(mainContext);
-                messageView.setPadding(60, 50, 60, 50);
-                messageView.setText(message);
-                messageView.setTextSize(17);
-                messageView.setTextColor(Color.WHITE);
-                messageView.setLineSpacing(0, 1.2f);
-
-                ScrollView scrollView = new ScrollView(mainContext);
-                scrollView.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 350));
-                scrollView.addView(messageView);
-
-                LinearLayout container = new LinearLayout(mainContext);
-                container.setOrientation(LinearLayout.VERTICAL);
-                
-                // 使用模糊背景
-                if (blurredBackground != null) {
-                    BitmapDrawable blurDrawable = new BitmapDrawable(mainContext.getResources(), blurredBackground);
-                    container.setBackground(blurDrawable);
-                } else {
-                    // 降级方案：使用半透明背景
-                    container.setBackground(createFallbackBackground());
-                }
-
-                container.addView(scrollView);
-
-                builder.setView(container);
-
-                if (positiveLabel != null)
-                {
-                    builder.setPositiveButton(positiveLabel, new DialogInterface.OnClickListener()
-                    {
-                        @Override
-                        public void onClick(DialogInterface dialog, int which)
-                        {
-                            dialog.dismiss();
-                            if (positiveObject != null)
-                                positiveObject.call("onClick", new Object[]{});
-                        }
-                    });
-                }
-
-                if (negativeLabel != null)
-                {
-                    builder.setNegativeButton(negativeLabel, new DialogInterface.OnClickListener()
-                    {
-                        @Override
-                        public void onClick(DialogInterface dialog, int which)
-                        {
-                            dialog.dismiss();
-                            if (negativeObject != null)
-                                negativeObject.call("onClick", new Object[]{});
-                        }
-                    });
-                }
-
-                final AlertDialog dialog = builder.create();
-                
-                dialog.setOnShowListener(new DialogInterface.OnShowListener() {
-                    @Override
-                    public void onShow(DialogInterface dialogInterface) {
-                        if (dialog.getWindow() != null) {
-                            // 设置窗口背景
-                            if (blurredBackground != null) {
-                                BitmapDrawable blurDrawable = new BitmapDrawable(mainContext.getResources(), blurredBackground);
-                                dialog.getWindow().setBackgroundDrawable(blurDrawable);
-                            }
-                            customizeDialogButtons(dialog);
-                        }
-                    }
-                });
-                
-                dialog.setOnDismissListener(new DialogInterface.OnDismissListener()
-                {
-                    @Override
-                    public void onDismiss(DialogInterface dialog)
-                    {
-                        synchronized (lock)
-                        {
-                            lock.notify();
-                        }
-                    }
-                });
-                dialog.show();
+                lock.wait();
             }
-            catch (Exception e)
+            catch (InterruptedException e)
             {
                 Log.e(LOG_TAG, e.toString());
             }
         }
-    });
+    }
+    
+    private static Drawable createGradientDrawable() {
+        GradientDrawable gradientDrawable = new GradientDrawable();
+        
+        gradientDrawable.setOrientation(GradientDrawable.Orientation.TL_BR);
+        
+        int[] colors = {Color.parseColor("#486C8F"), Color.parseColor("#AE768A")};
+        gradientDrawable.setColors(colors);
+        
+        // 设置圆角半径
+        gradientDrawable.setCornerRadius(50f);
+        
+        return gradientDrawable;
+    }
+    
+    // 自定义对话框按钮样式
+    private static void customizeDialogButtons(AlertDialog dialog) {
+        try {
+            // 获取按钮并设置样式
+            Button positiveButton = dialog.getButton(DialogInterface.BUTTON_POSITIVE);
+            Button negativeButton = dialog.getButton(DialogInterface.BUTTON_NEGATIVE);
+            
+            if (positiveButton != null) {
+                // 设置正按钮样式 - 白色背景，无边框，圆角
+                GradientDrawable positiveBg = new GradientDrawable();
+                positiveBg.setColor(Color.WHITE);  // 白色背景
+                positiveBg.setCornerRadius(50f);   // 圆角
+                
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN) {
+                    positiveButton.setBackground(positiveBg);
+                } else {
+                    positiveButton.setBackgroundDrawable(positiveBg);
+                }
+                positiveButton.setTextColor(Color.parseColor("#145DA6")); // 蓝色文字
+                positiveButton.setPadding(30, 15, 30, 15);
+            }
+            
+            if (negativeButton != null) {
+                // 设置负按钮样式 - 白色背景，无边框，圆角
+                GradientDrawable negativeBg = new GradientDrawable();
+                negativeBg.setColor(Color.WHITE);  // 白色背景
+                negativeBg.setCornerRadius(50f);   // 圆角
 
-    synchronized (lock)
-    {
-        try
-        {
-            lock.wait();
-        }
-        catch (InterruptedException e)
-        {
-            Log.e(LOG_TAG, e.toString());
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN) {
+                    negativeButton.setBackground(negativeBg);
+                } else {
+                    negativeButton.setBackgroundDrawable(negativeBg);
+                }
+                negativeButton.setTextColor(Color.parseColor("#A01447")); // 粉色文字
+                negativeButton.setPadding(30, 15, 30, 15);
+            }
+        } catch (Exception e) {
+            Log.e(LOG_TAG, "Customize dialog buttons error: " + e.toString());
         }
     }
-}
-
-private static GradientDrawable createFallbackBackground() {
-    GradientDrawable bg = new GradientDrawable();
-    bg.setColor(Color.argb(220, 40, 40, 60));
-    bg.setCornerRadius(60f);
-    bg.setStroke(2, Color.argb(80, 255, 255, 255));
-    return bg;
-}
-
-private static GradientDrawable createFrostedButtonBackground() {
-    GradientDrawable bg = new GradientDrawable();
-    bg.setColor(Color.argb(150, 80, 80, 100));
-    bg.setCornerRadius(35f);
-    bg.setStroke(2, Color.argb(100, 255, 255, 255));
-    return bg;
-}
-
-private static void customizeDialogButtons(AlertDialog dialog) {
-    try {
-        Button positiveButton = dialog.getButton(DialogInterface.BUTTON_POSITIVE);
-        Button negativeButton = dialog.getButton(DialogInterface.BUTTON_NEGATIVE);
-        
-        if (positiveButton != null) {
-            positiveButton.setBackgroundDrawable(createFrostedButtonBackground());
-            positiveButton.setTextColor(Color.WHITE);
-            positiveButton.setPadding(50, 20, 50, 20);
-            positiveButton.setTextSize(16);
-            positiveButton.setShadowLayer(6, 2, 2, Color.argb(120, 0, 0, 0));
-        }
-        
-        if (negativeButton != null) {
-            negativeButton.setBackgroundDrawable(createFrostedButtonBackground());
-            negativeButton.setTextColor(Color.WHITE);
-            negativeButton.setPadding(50, 20, 50, 20);
-            negativeButton.setTextSize(16);
-            negativeButton.setShadowLayer(6, 2, 2, Color.argb(120, 0, 0, 0));
-        }
-    } catch (Exception e) {
-        Log.e(LOG_TAG, "Customize dialog buttons error: " + e.toString());
-    }
-}
-
+    
 	/**
 	 * Installs an application package from the specified path.
 	 *
