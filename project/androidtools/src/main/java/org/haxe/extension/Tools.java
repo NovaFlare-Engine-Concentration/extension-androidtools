@@ -9,23 +9,31 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.media.MediaCodecList;
 import android.media.MediaFormat;
 import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Build;
+import android.renderscript.Allocation;
+import android.renderscript.Element;
+import android.renderscript.RenderScript;
+import android.renderscript.ScriptIntrinsicBlur;
 import android.util.ArrayMap;
 import android.util.Log;
+import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.core.content.FileProvider;
-import android.graphics.Color;
-import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
-import android.widget.Button;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import java.io.File;
@@ -33,16 +41,6 @@ import java.util.ArrayList;
 import java.util.List;
 import org.haxe.extension.Extension;
 import org.haxe.lime.HaxeObject;
-
-import android.graphics.Bitmap;
-import android.graphics.Canvas;
-import android.graphics.Paint;
-import android.renderscript.Allocation;
-import android.renderscript.Element;
-import android.support.v8.renderscript.*;
-import android.renderscript.ScriptIntrinsicBlur;
-import android.view.View;
-import android.view.ViewGroup;
 
 /*
 	You can use the Android Extension class in order to hook
@@ -151,6 +149,77 @@ public class Tools extends Extension
 		});
 	}
 
+	// 在 Tools 类中添加以下方法
+
+/**
+ * 使用 RenderScript 对 Bitmap 进行高斯模糊
+ * @param bitmap 原始位图
+ * @param radius 模糊半径 (0-25)
+ * @param scale 缩放比例 (0-1) 用于性能优化
+ * @return 模糊后的位图
+ */
+public static Bitmap applyGaussianBlur(Bitmap bitmap, float radius, float scale) {
+    if (bitmap == null) return null;
+    
+    try {
+        // 创建 RenderScript
+        RenderScript rs = RenderScript.create(mainContext);
+        
+        // 按比例缩放位图以提高性能
+        int width = Math.max(1, (int)(bitmap.getWidth() * scale));
+        int height = Math.max(1, (int)(bitmap.getHeight() * scale));
+        Bitmap inputBitmap = Bitmap.createScaledBitmap(bitmap, width, height, false);
+        
+        // 创建输入 Allocation
+        Allocation input = Allocation.createFromBitmap(rs, inputBitmap);
+        
+        // 创建输出 Allocation
+        Bitmap outputBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        Allocation output = Allocation.createFromBitmap(rs, outputBitmap);
+        
+        // 创建模糊脚本
+        ScriptIntrinsicBlur blurScript = ScriptIntrinsicBlur.create(rs, Element.U8_4(rs));
+        
+        // 设置模糊半径
+        blurScript.setRadius(Math.max(1f, Math.min(25f, radius)));
+        
+        // 执行模糊
+        blurScript.setInput(input);
+        blurScript.forEach(output);
+        
+        // 拷贝到输出位图
+        output.copyTo(outputBitmap);
+        
+        // 清理资源
+        rs.destroy();
+        
+        return outputBitmap;
+        
+    } catch (Exception e) {
+        Log.e(LOG_TAG, "Gaussian blur failed: " + e.toString());
+        return bitmap; // 失败时返回原图
+    }
+}
+
+/**
+ * 获取视图的截图并应用模糊
+ */
+public static Bitmap captureAndBlurView(View view, float blurRadius) {
+    try {
+        // 创建视图的截图
+        Bitmap bitmap = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        view.draw(canvas);
+        
+        // 应用高斯模糊
+        return applyGaussianBlur(bitmap, blurRadius, 0.3f); // 缩放为30%提高性能
+        
+    } catch (Exception e) {
+        Log.e(LOG_TAG, "Capture and blur failed: " + e.toString());
+        return null;
+    }
+}
+
 	/**
 	 * Shows an alert dialog with optional positive and negative buttons.
 	 *
@@ -173,6 +242,10 @@ public static void showAlertDialog(final String title, final String message, fin
         {
             try
             {
+                // 先截图当前界面作为模糊背景
+                final View rootView = mainActivity.getWindow().getDecorView();
+                final Bitmap blurredBackground = captureAndBlurView(rootView, 20f);
+                
                 final AlertDialog.Builder builder = new AlertDialog.Builder(mainContext);
 
                 if (title != null) {
@@ -194,7 +267,16 @@ public static void showAlertDialog(final String title, final String message, fin
 
                 LinearLayout container = new LinearLayout(mainContext);
                 container.setOrientation(LinearLayout.VERTICAL);
-                container.setBackground(createBlurBackground());
+                
+                // 使用模糊背景
+                if (blurredBackground != null) {
+                    BitmapDrawable blurDrawable = new BitmapDrawable(mainContext.getResources(), blurredBackground);
+                    container.setBackground(blurDrawable);
+                } else {
+                    // 降级方案：使用半透明背景
+                    container.setBackground(createFallbackBackground());
+                }
+
                 container.addView(scrollView);
 
                 builder.setView(container);
@@ -233,7 +315,11 @@ public static void showAlertDialog(final String title, final String message, fin
                     @Override
                     public void onShow(DialogInterface dialogInterface) {
                         if (dialog.getWindow() != null) {
-                            dialog.getWindow().setBackgroundDrawable(createBlurBackground());
+                            // 设置窗口背景
+                            if (blurredBackground != null) {
+                                BitmapDrawable blurDrawable = new BitmapDrawable(mainContext.getResources(), blurredBackground);
+                                dialog.getWindow().setBackgroundDrawable(blurDrawable);
+                            }
                             customizeDialogButtons(dialog);
                         }
                     }
@@ -272,38 +358,17 @@ public static void showAlertDialog(final String title, final String message, fin
     }
 }
 
-private static Drawable createBlurBackground() {
-    try {
-        // 方法1: 使用RenderScript（API 17+）
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.JELLY_BEAN_MR1) {
-            return createRenderScriptBlur();
-        }
-    } catch (Exception e) {
-        Log.e(LOG_TAG, "RenderScript blur failed: " + e.toString());
-    }
-    return createFallbackBlur();
-}
-
-private static Drawable createRenderScriptBlur() {
-    GradientDrawable blurBg = new GradientDrawable();
-    blurBg.setColor(Color.argb(180, 60, 60, 80));
-    blurBg.setCornerRadius(60f);
-    blurBg.setStroke(1, Color.argb(80, 255, 255, 255));
-    return blurBg;
-}
-
-private static Drawable createFallbackBlur() {
-    GradientDrawable blurBg = new GradientDrawable();
-    blurBg.setColor(Color.argb(200, 70, 70, 90));
-    blurBg.setCornerRadius(60f);
-    blurBg.setStroke(2, Color.argb(60, 255, 255, 255));
-    
-    return blurBg;
+private static GradientDrawable createFallbackBackground() {
+    GradientDrawable bg = new GradientDrawable();
+    bg.setColor(Color.argb(220, 40, 40, 60));
+    bg.setCornerRadius(60f);
+    bg.setStroke(2, Color.argb(80, 255, 255, 255));
+    return bg;
 }
 
 private static GradientDrawable createFrostedButtonBackground() {
     GradientDrawable bg = new GradientDrawable();
-    bg.setColor(Color.argb(120, 100, 100, 120));
+    bg.setColor(Color.argb(150, 80, 80, 100));
     bg.setCornerRadius(35f);
     bg.setStroke(2, Color.argb(100, 255, 255, 255));
     return bg;
@@ -319,7 +384,6 @@ private static void customizeDialogButtons(AlertDialog dialog) {
             positiveButton.setTextColor(Color.WHITE);
             positiveButton.setPadding(50, 20, 50, 20);
             positiveButton.setTextSize(16);
-            positiveButton.setAllCaps(false);
             positiveButton.setShadowLayer(6, 2, 2, Color.argb(120, 0, 0, 0));
         }
         
@@ -328,13 +392,12 @@ private static void customizeDialogButtons(AlertDialog dialog) {
             negativeButton.setTextColor(Color.WHITE);
             negativeButton.setPadding(50, 20, 50, 20);
             negativeButton.setTextSize(16);
-            negativeButton.setAllCaps(false);
             negativeButton.setShadowLayer(6, 2, 2, Color.argb(120, 0, 0, 0));
         }
     } catch (Exception e) {
         Log.e(LOG_TAG, "Customize dialog buttons error: " + e.toString());
     }
-				}
+}
 
 	/**
 	 * Installs an application package from the specified path.
