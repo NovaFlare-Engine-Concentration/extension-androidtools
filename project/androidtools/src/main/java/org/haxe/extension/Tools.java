@@ -34,6 +34,17 @@ import java.util.List;
 import org.haxe.extension.Extension;
 import org.haxe.lime.HaxeObject;
 
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RenderScript;
+import android.renderscript.Allocation;
+import android.renderscript.Element;
+import android.renderscript.RenderScript;
+import android.renderscript.ScriptIntrinsicBlur;
+import android.view.View;
+import android.view.ViewGroup;
+
 /*
 	You can use the Android Extension class in order to hook
 	into the Android activity lifecycle. This is not required
@@ -151,18 +162,6 @@ public class Tools extends Extension
 	 * @param negativeLabel The label for the negative button (optional).
 	 * @param negativeObject The HaxeObject to call when the negative button is clicked (optional).
 	 */
-	import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
-import android.graphics.Bitmap;
-import android.graphics.Canvas;
-import android.graphics.Paint;
-import android.graphics.RenderScript;
-import android.renderscript.Allocation;
-import android.renderscript.Element;
-import android.renderscript.RenderScript;
-import android.renderscript.ScriptIntrinsicBlur;
-import android.view.View;
-import android.view.ViewGroup;
 
 public static void showAlertDialog(final String title, final String message, final String positiveLabel, final HaxeObject positiveObject, final String negativeLabel, final HaxeObject negativeObject)
 {
