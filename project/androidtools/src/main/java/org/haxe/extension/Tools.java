@@ -37,7 +37,6 @@ import org.haxe.lime.HaxeObject;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.graphics.RenderScript;
 import android.renderscript.Allocation;
 import android.renderscript.Element;
 import android.support.v8.renderscript.*;
