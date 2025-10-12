@@ -151,7 +151,20 @@ public class Tools extends Extension
 	 * @param negativeLabel The label for the negative button (optional).
 	 * @param negativeObject The HaxeObject to call when the negative button is clicked (optional).
 	 */
-	public static void showAlertDialog(final String title, final String message, final String positiveLabel, final HaxeObject positiveObject, final String negativeLabel, final HaxeObject negativeObject)
+	import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RenderScript;
+import android.renderscript.Allocation;
+import android.renderscript.Element;
+import android.renderscript.RenderScript;
+import android.renderscript.ScriptIntrinsicBlur;
+import android.view.View;
+import android.view.ViewGroup;
+
+public static void showAlertDialog(final String title, final String message, final String positiveLabel, final HaxeObject positiveObject, final String negativeLabel, final HaxeObject negativeObject)
 {
     final Object lock = new Object();
 
@@ -162,27 +175,28 @@ public class Tools extends Extension
         {
             try
             {
-                final AlertDialog.Builder builder = new AlertDialog.Builder(mainContext, android.R.style.Theme_Material_Dialog_Alert);
+                final AlertDialog.Builder builder = new AlertDialog.Builder(mainContext);
 
-                if (title != null)
+                if (title != null) {
                     builder.setTitle(title);
+                }
 
                 builder.setCancelable(false);
 
                 TextView messageView = new TextView(mainContext);
-                messageView.setPadding(50, 40, 50, 40);
+                messageView.setPadding(60, 50, 60, 50);
                 messageView.setText(message);
-                messageView.setTextSize(16);
-                messageView.setTextColor(Color.WHITE); // 设置文字颜色为白色，在渐变背景上更清晰
+                messageView.setTextSize(17);
+                messageView.setTextColor(Color.WHITE);
+                messageView.setLineSpacing(0, 1.2f);
 
                 ScrollView scrollView = new ScrollView(mainContext);
-                scrollView.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 300));
+                scrollView.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 350));
                 scrollView.addView(messageView);
 
-                // 创建自定义布局来包装内容
                 LinearLayout container = new LinearLayout(mainContext);
                 container.setOrientation(LinearLayout.VERTICAL);
-                container.setBackground(createGradientDrawable()); // 设置渐变圆角背景
+                container.setBackground(createBlurBackground());
                 container.addView(scrollView);
 
                 builder.setView(container);
@@ -217,16 +231,13 @@ public class Tools extends Extension
 
                 final AlertDialog dialog = builder.create();
                 
-                // 在显示后设置窗口的渐变圆角背景
                 dialog.setOnShowListener(new DialogInterface.OnShowListener() {
                     @Override
                     public void onShow(DialogInterface dialogInterface) {
                         if (dialog.getWindow() != null) {
-                            dialog.getWindow().setBackgroundDrawable(createGradientDrawable());
+                            dialog.getWindow().setBackgroundDrawable(createBlurBackground());
+                            customizeDialogButtons(dialog);
                         }
-                        
-                        // 自定义按钮样式
-                        customizeDialogButtons(dialog);
                     }
                 });
                 
@@ -263,67 +274,69 @@ public class Tools extends Extension
     }
 }
 
-// 创建从左下到右上的渐变色圆角背景
-private static Drawable createGradientDrawable() {
-    GradientDrawable gradientDrawable = new GradientDrawable();
-    
-    // 设置渐变方向：从左下到右上
-    // 参数说明：0度是从左到右，90度是从下到上
-    // 左下到右上大约是315度
-    gradientDrawable.setOrientation(GradientDrawable.Orientation.TL_BR);
-    
-    // 设置渐变色：D81B60 -> 1976D2
-    int[] colors = {Color.parseColor("#1976D2"), Color.parseColor("#D81B60")};
-    gradientDrawable.setColors(colors);
-    
-    // 设置圆角半径
-    gradientDrawable.setCornerRadius(25f);
-    
-    return gradientDrawable;
+private static Drawable createBlurBackground() {
+    try {
+        // 方法1: 使用RenderScript（API 17+）
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.JELLY_BEAN_MR1) {
+            return createRenderScriptBlur();
+        }
+    } catch (Exception e) {
+        Log.e(LOG_TAG, "RenderScript blur failed: " + e.toString());
+    }
+    return createFallbackBlur();
 }
 
-// 自定义对话框按钮样式
+private static Drawable createRenderScriptBlur() {
+    GradientDrawable blurBg = new GradientDrawable();
+    blurBg.setColor(Color.argb(180, 60, 60, 80));
+    blurBg.setCornerRadius(60f);
+    blurBg.setStroke(1, Color.argb(80, 255, 255, 255));
+    return blurBg;
+}
+
+private static Drawable createFallbackBlur() {
+    GradientDrawable blurBg = new GradientDrawable();
+    blurBg.setColor(Color.argb(200, 70, 70, 90));
+    blurBg.setCornerRadius(60f);
+    blurBg.setStroke(2, Color.argb(60, 255, 255, 255));
+    
+    return blurBg;
+}
+
+private static GradientDrawable createFrostedButtonBackground() {
+    GradientDrawable bg = new GradientDrawable();
+    bg.setColor(Color.argb(120, 100, 100, 120));
+    bg.setCornerRadius(35f);
+    bg.setStroke(2, Color.argb(100, 255, 255, 255));
+    return bg;
+}
+
 private static void customizeDialogButtons(AlertDialog dialog) {
     try {
-        // 获取按钮并设置样式
         Button positiveButton = dialog.getButton(DialogInterface.BUTTON_POSITIVE);
         Button negativeButton = dialog.getButton(DialogInterface.BUTTON_NEGATIVE);
         
         if (positiveButton != null) {
-            // 设置正按钮样式
-            GradientDrawable positiveBg = new GradientDrawable();
-            positiveBg.setColor(Color.WHITE);
-            positiveBg.setCornerRadius(20f);
-            positiveBg.setStroke(2, Color.parseColor("#1976D2"));
-            
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN) {
-                positiveButton.setBackground(positiveBg);
-            } else {
-                positiveButton.setBackgroundDrawable(positiveBg);
-            }
-            positiveButton.setTextColor(Color.parseColor("#1976D2"));
-            positiveButton.setPadding(30, 15, 30, 15);
+            positiveButton.setBackgroundDrawable(createFrostedButtonBackground());
+            positiveButton.setTextColor(Color.WHITE);
+            positiveButton.setPadding(50, 20, 50, 20);
+            positiveButton.setTextSize(16);
+            positiveButton.setAllCaps(false);
+            positiveButton.setShadowLayer(6, 2, 2, Color.argb(120, 0, 0, 0));
         }
         
         if (negativeButton != null) {
-            // 设置负按钮样式
-            GradientDrawable negativeBg = new GradientDrawable();
-            negativeBg.setColor(Color.WHITE);
-            negativeBg.setCornerRadius(20f);
-            negativeBg.setStroke(2, Color.parseColor("#D81B60"));
-            
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN) {
-                negativeButton.setBackground(negativeBg);
-            } else {
-                negativeButton.setBackgroundDrawable(negativeBg);
-            }
-            negativeButton.setTextColor(Color.parseColor("#D81B60"));
-            negativeButton.setPadding(30, 15, 30, 15);
+            negativeButton.setBackgroundDrawable(createFrostedButtonBackground());
+            negativeButton.setTextColor(Color.WHITE);
+            negativeButton.setPadding(50, 20, 50, 20);
+            negativeButton.setTextSize(16);
+            negativeButton.setAllCaps(false);
+            negativeButton.setShadowLayer(6, 2, 2, Color.argb(120, 0, 0, 0));
         }
     } catch (Exception e) {
         Log.e(LOG_TAG, "Customize dialog buttons error: " + e.toString());
     }
-}
+				}
 
 	/**
 	 * Installs an application package from the specified path.
