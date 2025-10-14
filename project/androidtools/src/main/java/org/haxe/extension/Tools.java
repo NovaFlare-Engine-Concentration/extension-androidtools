@@ -289,6 +289,7 @@ public class Tools extends Extension
                 GradientDrawable positiveBg = new GradientDrawable();
                 positiveBg.setColor(Color.WHITE);  // 白色背景
                 positiveBg.setCornerRadius(50f);   // 圆角
+				positiveBg.setAlpha(128);
                 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN) {
                     positiveButton.setBackground(positiveBg);
@@ -296,7 +297,7 @@ public class Tools extends Extension
                     positiveButton.setBackgroundDrawable(positiveBg);
                 }
                 positiveButton.setTextColor(Color.parseColor("#145DA6")); // 蓝色文字
-                positiveButton.setPadding(30, 15, 30, 15);
+                positiveButton.setPadding(30, 10, 30, 10);
             }
             
             if (negativeButton != null) {
@@ -304,6 +305,7 @@ public class Tools extends Extension
                 GradientDrawable negativeBg = new GradientDrawable();
                 negativeBg.setColor(Color.WHITE);  // 白色背景
                 negativeBg.setCornerRadius(50f);   // 圆角
+				negativeBg.setAlpha(128);
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN) {
                     negativeButton.setBackground(negativeBg);
@@ -311,7 +313,7 @@ public class Tools extends Extension
                     negativeButton.setBackgroundDrawable(negativeBg);
                 }
                 negativeButton.setTextColor(Color.parseColor("#A01447")); // 粉色文字
-                negativeButton.setPadding(30, 15, 30, 15);
+                negativeButton.setPadding(30, 10, 30, 10);
             }
         } catch (Exception e) {
             Log.e(LOG_TAG, "Customize dialog buttons error: " + e.toString());
