@@ -15,7 +15,6 @@ import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.util.ArrayMap;
-import android.util.DisplayMetrics;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.View;
@@ -173,9 +172,9 @@ public class Tools extends Extension
                     builder.setCancelable(false);
     
                     TextView messageView = new TextView(mainContext);
-                    messageView.setPadding(dp(18), dp(12), dp(18), dp(16));
+                    messageView.setPadding(dp(18), dp(8), dp(18), dp(8));
                     messageView.setText(message);
-                    messageView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+                    messageView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
                     messageView.setTextColor(Color.WHITE); // 设置文字颜色为白色，在渐变背景上更清晰
     
                     ScrollView scrollView = new ScrollView(mainContext);
@@ -289,12 +288,9 @@ public class Tools extends Extension
     }
 
     private static int getDialogContentHeight() {
-        final DisplayMetrics metrics = mainContext.getResources().getDisplayMetrics();
-        final int preferredHeight = Math.round(metrics.heightPixels * 0.58f);
-        final int minimumHeight = dp(220);
-        final int maximumHeight = dp(420);
-
-        return Math.max(minimumHeight, Math.min(preferredHeight, maximumHeight));
+        // Keep the original dialog footprint. The compact button row gives the
+        // message area a little more room without making the dialog itself taller.
+        return 300 + dp(16);
     }
     
     // 自定义对话框按钮样式
@@ -311,7 +307,6 @@ public class Tools extends Extension
                     positiveButton.setBackgroundDrawable(null);
                 }
                 positiveButton.setTextColor(Color.parseColor("#145DA6")); // 蓝色文字
-                positiveButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
                 positiveButton.setMinHeight(0);
                 positiveButton.setMinimumHeight(0);
                 positiveButton.setPadding(dp(14), dp(4), dp(14), dp(4));
@@ -324,7 +319,6 @@ public class Tools extends Extension
                     negativeButton.setBackgroundDrawable(null);
                 }
                 negativeButton.setTextColor(Color.parseColor("#A01447")); // 粉色文字
-                negativeButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
                 negativeButton.setMinHeight(0);
                 negativeButton.setMinimumHeight(0);
                 negativeButton.setPadding(dp(14), dp(4), dp(14), dp(4));
