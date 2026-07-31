@@ -15,7 +15,10 @@ import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.util.ArrayMap;
+import android.util.DisplayMetrics;
 import android.util.Log;
+import android.util.TypedValue;
+import android.view.View;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -170,13 +173,17 @@ public class Tools extends Extension
                     builder.setCancelable(false);
     
                     TextView messageView = new TextView(mainContext);
-                    messageView.setPadding(50, 40, 50, 40);
+                    messageView.setPadding(dp(18), dp(12), dp(18), dp(16));
                     messageView.setText(message);
-                    messageView.setTextSize(16);
+                    messageView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
                     messageView.setTextColor(Color.WHITE); // 设置文字颜色为白色，在渐变背景上更清晰
     
                     ScrollView scrollView = new ScrollView(mainContext);
-                    scrollView.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 300));
+                    scrollView.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, getDialogContentHeight()));
+                    scrollView.setFillViewport(true);
+                    scrollView.setVerticalScrollBarEnabled(false);
+                    scrollView.setHorizontalScrollBarEnabled(false);
+                    scrollView.setOverScrollMode(View.OVER_SCROLL_NEVER);
                     scrollView.addView(messageView);
     
                     // 创建自定义布局来包装内容
@@ -276,6 +283,19 @@ public class Tools extends Extension
         
         return gradientDrawable;
     }
+
+    private static int dp(float value) {
+        return Math.round(value * mainContext.getResources().getDisplayMetrics().density);
+    }
+
+    private static int getDialogContentHeight() {
+        final DisplayMetrics metrics = mainContext.getResources().getDisplayMetrics();
+        final int preferredHeight = Math.round(metrics.heightPixels * 0.58f);
+        final int minimumHeight = dp(220);
+        final int maximumHeight = dp(420);
+
+        return Math.max(minimumHeight, Math.min(preferredHeight, maximumHeight));
+    }
     
     // 自定义对话框按钮样式
     private static void customizeDialogButtons(AlertDialog dialog) {
@@ -285,35 +305,29 @@ public class Tools extends Extension
             Button negativeButton = dialog.getButton(DialogInterface.BUTTON_NEGATIVE);
             
             if (positiveButton != null) {
-                // 设置正按钮样式 - 白色背景，无边框，圆角
-                GradientDrawable positiveBg = new GradientDrawable();
-                positiveBg.setColor(Color.WHITE);  // 白色背景
-                positiveBg.setCornerRadius(50f);   // 圆角
-				positiveBg.setAlpha(128);
-                
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN) {
-                    positiveButton.setBackground(positiveBg);
+                    positiveButton.setBackground(null);
                 } else {
-                    positiveButton.setBackgroundDrawable(positiveBg);
+                    positiveButton.setBackgroundDrawable(null);
                 }
                 positiveButton.setTextColor(Color.parseColor("#145DA6")); // 蓝色文字
-                positiveButton.setPadding(30, 10, 30, 10);
+                positiveButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+                positiveButton.setMinHeight(0);
+                positiveButton.setMinimumHeight(0);
+                positiveButton.setPadding(dp(14), dp(4), dp(14), dp(4));
             }
             
             if (negativeButton != null) {
-                // 设置负按钮样式 - 白色背景，无边框，圆角
-                GradientDrawable negativeBg = new GradientDrawable();
-                negativeBg.setColor(Color.WHITE);  // 白色背景
-                negativeBg.setCornerRadius(50f);   // 圆角
-				negativeBg.setAlpha(128);
-
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN) {
-                    negativeButton.setBackground(negativeBg);
+                    negativeButton.setBackground(null);
                 } else {
-                    negativeButton.setBackgroundDrawable(negativeBg);
+                    negativeButton.setBackgroundDrawable(null);
                 }
                 negativeButton.setTextColor(Color.parseColor("#A01447")); // 粉色文字
-                negativeButton.setPadding(30, 10, 30, 10);
+                negativeButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+                negativeButton.setMinHeight(0);
+                negativeButton.setMinimumHeight(0);
+                negativeButton.setPadding(dp(14), dp(4), dp(14), dp(4));
             }
         } catch (Exception e) {
             Log.e(LOG_TAG, "Customize dialog buttons error: " + e.toString());
